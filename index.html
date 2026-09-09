@@ -25,6 +25,8 @@ label{display:block;font-size:12px;color:#aeb8c0;margin:12px 0 6px}input,select{
 .formbuttons{display:flex;gap:10px;margin-top:18px}.secondary{background:#17222b;color:#fff;padding:12px 16px;border-radius:10px}
 footer{margin-top:25px;padding:18px;color:#aeb8c0;font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:760px){.app{padding:14px}.grid{grid-template-columns:1fr}.brand{font-size:22px}header .primary{display:none}.slot{grid-template-columns:65px 1fr auto}}
+
+.copy-availability{display:block;width:100%;margin:0 0 20px;padding:13px 18px;border:1px solid #263746;border-radius:13px;background:#111b23;color:#fff;font-size:16px;font-weight:700;cursor:pointer}.copy-availability:active{transform:scale(.99)}
 </style>
 
 <link rel="manifest" href="manifest.json">
@@ -44,7 +46,7 @@ footer{margin-top:25px;padding:18px;color:#aeb8c0;font-size:13px;display:flex;ju
   <button class="primary" onclick="openNew()">＋ Agregar turno</button>
 </header>
 <div class="days" id="tabs"></div>
-<button id="copyAvailability" class="secondary" style="width:100%;margin:0 0 20px;padding:13px 16px;border-radius:13px">📋 Copiar disponibilidad</button>
+<button class="copy-availability" id="copyAvailability">📋 Copiar disponibilidad</button>
 <div class="grid" id="cards"></div>
 <footer><span>📍 Ensenada</span><span>📞 +54 221 306-1976</span><span>◎ @ShineZone.detail</span></footer>
 </div>
@@ -103,28 +105,6 @@ function render(){
 }
 
 function selectDay(d){selectedDay=d;render()}
-function copyAvailability(){
- let message="¡Hola! 👋 Estos son los turnos disponibles en ShineZone Detail:\n\n";
- let found=false;
- Object.entries(schedule).forEach(([d,times])=>{
-  if(closed.includes(d)) return;
-  const free=times.filter(t=>!bookings[key(d,t)]);
-  if(free.length){
-   found=true;
-   message+=`📅 ${d}\n`;
-   free.forEach(t=>message+=`• ${t}\n`);
-   message+="\n";
-  }
- });
- if(!found) message="¡Hola! 👋 En este momento no tengo turnos disponibles. Si querés, te aviso cuando se libere uno. 🙌";
- else message+="Decime cuál te queda mejor y te lo reservo. 🙌";
- const done=()=>{const b=$("copyAvailability");b.textContent="✅ ¡Copiado!";setTimeout(()=>b.textContent="📋 Copiar disponibilidad",1500)};
- if(navigator.clipboard && window.isSecureContext){navigator.clipboard.writeText(message).then(done).catch(()=>fallbackCopy(message,done))}else fallbackCopy(message,done);
-}
-function fallbackCopy(text,done){
- const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand("copy");done()}catch(e){alert("No se pudo copiar automáticamente. Seleccioná y copiá el mensaje manualmente.\n\n"+text)}document.body.removeChild(ta);
-}
-$("copyAvailability").addEventListener("click",copyAvailability);
 function fillDays(){dayEl.innerHTML=Object.keys(schedule).filter(d=>!closed.includes(d)).map(d=>`<option value="${d}">${d}</option>`).join("");updateTimes()}
 function updateTimes(){const d=dayEl.value;timeEl.innerHTML=(schedule[d]||[]).map(t=>`<option value="${t}">${t}</option>`).join("")}
 dayEl.addEventListener("change",updateTimes);
@@ -153,6 +133,34 @@ function saveBooking(){
 function deleteBooking(d,t){const k=key(d,t);if(bookings[k]&&confirm(`¿Sacar el turno de ${bookings[k].name}?`)){delete bookings[k];if(persist())render()}}
 function closeModal(){modalEl.classList.remove("show")}
 window.openNew=openNew;window.saveBooking=saveBooking;window.closeModal=closeModal;window.editBooking=editBooking;window.deleteBooking=deleteBooking;window.selectDay=selectDay;
+async function copyAvailability(){
+ let msg="¡Hola! 👋 Estos son los turnos disponibles en ShineZone Detail:\n\n";
+ let found=false;
+ Object.keys(schedule).forEach(d=>{
+  if(closed.includes(d)) return;
+  const free=(schedule[d]||[]).filter(t=>!bookings[key(d,t)]);
+  if(free.length){
+   found=true;
+   msg+=`📅 ${d}\n`;
+   free.forEach(t=>msg+=`• ${t}\n`);
+   msg+="\n";
+  }
+ });
+ if(!found){
+  msg="¡Hola! 👋 En este momento no tengo turnos disponibles. Si querés, te aviso cuando se libere uno. 🙌";
+ }else{
+  msg+="Decime cuál te queda mejor y te lo reservo. 🙌";
+ }
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText) await navigator.clipboard.writeText(msg);
+  else throw new Error("clipboard");
+ }catch(e){
+  const ta=document.createElement("textarea"); ta.value=msg; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+ }
+ const btn=$("copyAvailability"); btn.textContent="✅ ¡Copiado!"; setTimeout(()=>btn.textContent="📋 Copiar disponibilidad",1500);
+}
+$("copyAvailability").addEventListener("click",copyAvailability);
+
 render();
 </script>
 
